@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: dim_municipio
+    columns:
+      - name: codigo_ibge
+        tests: [unique, not_null]
+      - name: uf
+        tests: [not_null]
+
+  - name: dim_aeroporto
+    columns:
+      - name: codigo_icao
+        tests: [unique, not_null]
+      - name: codigo_ibge
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_municipio')
+              field: codigo_ibge
+
+  - name: dim_tempo
+    columns:
+      - name: id_tempo
+        tests: [unique, not_null]
+
+  - name: fato_fluxo_aereo_mensal
+    columns:
+      - name: id_tempo
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_tempo')
+              field: id_tempo
+      - name: passageiros_pagos
+        tests: [not_null]
+
+  - name: fato_infra_turistica
+    columns:
+      - name: codigo_ibge
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_municipio')
+              field: codigo_ibge
+      - name: categoria
+        tests:
+          - accepted_values:
+              values: ["hospedagem", "agencia", "guia", "transporte", "outros"]
+
+  - name: mart_destinos_ascensao
+    columns:
+      - name: destino
+        tests: [not_null]
+      - name: total_passageiros
+        tests: [not_null]

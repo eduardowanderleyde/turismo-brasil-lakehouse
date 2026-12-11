@@ -1,0 +1,7 @@
+turismo_lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "../data/gold/turismo_lakehouse.duckdb"
+      threads: 4

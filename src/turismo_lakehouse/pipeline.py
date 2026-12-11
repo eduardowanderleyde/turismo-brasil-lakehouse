@@ -1,0 +1,82 @@
+"""Orquestrador CLI local para executar Bronze -> Silver e emitir metricas JSON."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import date
+
+from turismo_lakehouse.bronze.anac import ingest_anac_bronze
+from turismo_lakehouse.bronze.cadastur import ingest_cadastur_bronze
+from turismo_lakehouse.bronze.ibge import ingest_ibge_bronze
+from turismo_lakehouse.silver.transform import (
+    transform_anac_silver,
+    transform_cadastur_silver,
+    transform_ibge_silver,
+)
+from turismo_lakehouse.storage import StorageBackend
+
+
+def _ibge_row(mun_id: int, nome: str, uf: str, regiao: str) -> dict:
+    return {
+        "id": mun_id,
+        "nome": nome,
+        "microrregiao": {"mesorregiao": {"UF": {"sigla": uf, "regiao": {"nome": regiao}}}},
+    }
+
+
+SAMPLE_IBGE_JSON = json.dumps(
+    [
+        _ibge_row(2611606, "Recife", "PE", "Nordeste"),
+        _ibge_row(2607208, "Ipojuca", "PE", "Nordeste"),
+        _ibge_row(2927408, "Salvador", "BA", "Nordeste"),
+        _ibge_row(4205407, "Florianópolis", "SC", "Sul"),
+        _ibge_row(2304400, "Fortaleza", "CE", "Nordeste"),
+        _ibge_row(3518800, "Guarulhos", "SP", "Sudeste"),
+        _ibge_row(3550308, "São Paulo", "SP", "Sudeste"),
+        _ibge_row(5300108, "Brasília", "DF", "Centro-Oeste"),
+        _ibge_row(3304557, "Rio de Janeiro", "RJ", "Sudeste"),
+    ],
+    ensure_ascii=False,
+).encode("utf-8")
+
+
+def run_pipeline(partition_date: str | None = None, sample: bool = True) -> list[dict]:
+    """Executa ingestao Bronze e transformacao Silver com relatorio de qualidade."""
+    dt = partition_date or date.today().isoformat()
+    storage = StorageBackend()
+    if storage.settings.storage_mode == "local":
+        storage.local_path("gold").mkdir(parents=True, exist_ok=True)
+
+    ingest_ibge_bronze(
+        storage,
+        partition_date=dt,
+        payload_override=SAMPLE_IBGE_JSON if sample else None,
+    )
+    ingest_anac_bronze(storage, partition_date=dt, use_sample=sample)
+    ingest_cadastur_bronze(storage, partition_date=dt, use_sample=sample)
+
+    reports = [
+        transform_ibge_silver(storage, dt).model_dump(),
+        transform_anac_silver(storage, dt).model_dump(),
+        transform_cadastur_silver(storage, dt).model_dump(),
+    ]
+    return reports
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Executa pipeline Bronze -> Silver")
+    parser.add_argument(
+        "--date", default=date.today().isoformat(), help="Data da particao YYYY-MM-DD"
+    )
+    parser.add_argument(
+        "--live-ibge", action="store_true", help="Busca municipios reais na API do IBGE"
+    )
+    args = parser.parse_args()
+
+    reports = run_pipeline(partition_date=args.date, sample=not args.live_ibge)
+    print(json.dumps(reports, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
