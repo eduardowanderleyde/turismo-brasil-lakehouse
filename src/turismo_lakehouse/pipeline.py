@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from datetime import date
+from pathlib import Path
 
 from turismo_lakehouse.bronze.anac import ingest_anac_bronze
 from turismo_lakehouse.bronze.cadastur import ingest_cadastur_bronze
@@ -41,7 +42,12 @@ SAMPLE_IBGE_JSON = json.dumps(
 ).encode("utf-8")
 
 
-def run_pipeline(partition_date: str | None = None, sample: bool = True) -> list[dict]:
+def run_pipeline(
+    partition_date: str | None = None,
+    live_ibge: bool = False,
+    anac_file: Path | None = None,
+    cadastur_file: Path | None = None,
+) -> list[dict]:
     """Executa ingestao Bronze e transformacao Silver com relatorio de qualidade."""
     dt = partition_date or date.today().isoformat()
     storage = StorageBackend()
@@ -51,10 +57,20 @@ def run_pipeline(partition_date: str | None = None, sample: bool = True) -> list
     ingest_ibge_bronze(
         storage,
         partition_date=dt,
-        payload_override=SAMPLE_IBGE_JSON if sample else None,
+        payload_override=None if live_ibge else SAMPLE_IBGE_JSON,
     )
-    ingest_anac_bronze(storage, partition_date=dt, use_sample=sample)
-    ingest_cadastur_bronze(storage, partition_date=dt, use_sample=sample)
+    ingest_anac_bronze(
+        storage,
+        partition_date=dt,
+        local_file=anac_file,
+        use_sample=anac_file is None,
+    )
+    ingest_cadastur_bronze(
+        storage,
+        partition_date=dt,
+        local_file=cadastur_file,
+        use_sample=cadastur_file is None,
+    )
 
     reports = [
         transform_ibge_silver(storage, dt).model_dump(),
@@ -72,9 +88,16 @@ def main() -> None:
     parser.add_argument(
         "--live-ibge", action="store_true", help="Busca municipios reais na API do IBGE"
     )
+    parser.add_argument("--anac-file", type=Path, default=None, help="CSV local da ANAC")
+    parser.add_argument("--cadastur-file", type=Path, default=None, help="CSV local do Cadastur")
     args = parser.parse_args()
 
-    reports = run_pipeline(partition_date=args.date, sample=not args.live_ibge)
+    reports = run_pipeline(
+        partition_date=args.date,
+        live_ibge=args.live_ibge,
+        anac_file=args.anac_file,
+        cadastur_file=args.cadastur_file,
+    )
     print(json.dumps(reports, ensure_ascii=False, indent=2))
 
 
