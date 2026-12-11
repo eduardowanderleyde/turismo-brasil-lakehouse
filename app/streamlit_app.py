@@ -183,8 +183,13 @@ COLOR_MAP = {
     "Norte": "#10B981",
 }
 
-tab1, tab2, tab3 = st.tabs(
-    ["📊 Visão Geral & Sazonalidade", "🚀 Ascensão & Hospedagem", "📋 Dados Auditáveis"]
+tab1, tab2, tab3, tab4 = st.tabs(
+    [
+        "📊 Visão Geral & Sazonalidade",
+        "🔍 Raio-X por Destino",
+        "🚀 Ascensão & Hospedagem",
+        "📋 Dados Auditáveis",
+    ]
 )
 
 with tab1:
@@ -251,6 +256,97 @@ with tab1:
         st.plotly_chart(fig_mes, use_container_width=True)
 
 with tab2:
+    destinos_disp = sorted(df_filtrado["destino"].dropna().unique().tolist())
+    if not destinos_disp:
+        st.info("Nenhum destino encontrado para os filtros atuais.")
+    else:
+        default_dest_idx = destinos_disp.index("Recife") if "Recife" in destinos_disp else 0
+        destino_sel = st.selectbox(
+            "Escolha um destino para explorar o histórico e as rotas conectadas:",
+            destinos_disp,
+            index=default_dest_idx,
+        )
+
+        row_dest = df_filtrado[df_filtrado["destino"] == destino_sel].iloc[0]
+        rotas_dest_hist = rotas[rotas["destino"] == destino_sel].copy()
+        rotas_dest_ano = rotas_dest_hist[rotas_dest_hist["ano"] == ano_sel].copy()
+
+        d1, d2, d3 = st.columns(3)
+        d1.metric(
+            f"Passageiros em {destino_sel} ({ano_sel})",
+            format_compact_br(float(row_dest["total_passageiros"])),
+        )
+        occ_dest = row_dest["taxa_ocupacao_media"]
+        d2.metric(
+            "Ocupação Média do Destino",
+            f"{occ_dest * 100:.1f}%".replace(".", ",") if occ_dest == occ_dest else "N/A",
+        )
+        d3.metric(
+            "Hospedagens Cadastur",
+            f"{int(row_dest['total_prestadores_cadastur']):,}".replace(",", "."),
+        )
+
+        dc1, dc2 = st.columns(2)
+        with dc1:
+            st.subheader(f"Evolução Multi-Ano — {destino_sel}")
+            hist_mensal = (
+                rotas_dest_hist.groupby(["ano", "mes"], as_index=False)["passageiros_pagos"]
+                .sum()
+                .sort_values(["ano", "mes"])
+            )
+            hist_mensal["ano_str"] = hist_mensal["ano"].astype(str)
+            fig_hist = px.line(
+                hist_mensal,
+                x="mes",
+                y="passageiros_pagos",
+                color="ano_str",
+                markers=True,
+                labels={
+                    "mes": "Mês",
+                    "passageiros_pagos": "Passageiros",
+                    "ano_str": "Ano",
+                },
+            )
+            fig_hist.update_layout(
+                plot_bgcolor="rgba(0,0,0,0)",
+                paper_bgcolor="rgba(0,0,0,0)",
+                height=390,
+                margin=dict(l=10, r=20, t=20, b=20),
+            )
+            st.plotly_chart(fig_hist, use_container_width=True)
+
+        with dc2:
+            st.subheader(f"Top Origens & Companhias ({ano_sel})")
+            top_origens = (
+                rotas_dest_ano.groupby(["origem_icao", "empresa_sigla"], as_index=False)[
+                    "passageiros_pagos"
+                ]
+                .sum()
+                .sort_values("passageiros_pagos", ascending=False)
+                .head(15)
+            )
+            fig_orig = px.bar(
+                top_origens,
+                x="passageiros_pagos",
+                y="origem_icao",
+                color="empresa_sigla",
+                orientation="h",
+                labels={
+                    "passageiros_pagos": "Passageiros",
+                    "origem_icao": "Aeroporto Origem",
+                    "empresa_sigla": "Cia Aérea",
+                },
+            )
+            fig_orig.update_yaxes(categoryorder="total ascending")
+            fig_orig.update_layout(
+                plot_bgcolor="rgba(0,0,0,0)",
+                paper_bgcolor="rgba(0,0,0,0)",
+                height=390,
+                margin=dict(l=10, r=20, t=20, b=20),
+            )
+            st.plotly_chart(fig_orig, use_container_width=True)
+
+with tab3:
     c3, c4 = st.columns(2)
     with c3:
         df_scatter = df_filtrado.dropna(subset=["taxa_ocupacao_media"]).copy()
@@ -316,7 +412,7 @@ with tab2:
         )
         st.plotly_chart(fig_yoy, use_container_width=True)
 
-with tab3:
+with tab4:
     st.subheader("Destinos Consolidados — Gold Mart")
     mart_view = df_filtrado[
         [
@@ -351,6 +447,12 @@ with tab3:
                 "Hospedagens Cadastur", format="%d"
             ),
         },
+    )
+    st.download_button(
+        label="⬇️ Baixar Gold Mart filtrado (CSV)",
+        data=mart_view.to_csv(index=False).encode("utf-8"),
+        file_name=f"destinos_ascensao_{ano_sel}.csv",
+        mime="text/csv",
     )
 
     st.subheader("Amostra de Rotas Mensais (Top 200 por volume)")
