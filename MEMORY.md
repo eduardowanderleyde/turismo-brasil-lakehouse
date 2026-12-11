@@ -33,13 +33,14 @@ Projeto de Engenharia de Dados **end-to-end (R$ 0,00)** focado em um tema positi
 ## Estado Atual & Validações
 - `ruff check src tests dags app`: aprovado sem erros.
 - `pytest -v`: 8/8 testes aprovados (incluindo layouts oficiais da ANAC e Cadastur).
-- `python -m turismo_lakehouse.pipeline --live-ibge --live-cadastur`:
+- `python -m turismo_lakehouse.pipeline --live-all`:
   - IBGE ao vivo: 5.571 lidas → 5.570 válidas → 1 em quarentena.
-  - Cadastur ao vivo: 16.012 lidas → 15.948 válidas → 64 em quarentena.
+  - ANAC ao vivo (`Dados_Estatisticos.csv`, 362 MB, voos domésticos `ANO >= 2023`): 94.336 lidas → 74.250 válidas deduplicadas → 0 em quarentena.
+  - Cadastur ao vivo (`meio-de-hospedagem-.csv`): 16.012 lidas → 15.948 válidas → 64 em quarentena.
+- `seed_aeroporto_municipio.csv`: expandido para **506 aeroportos brasileiros** mapeados ao IBGE.
 - `dbt build --profiles-dir .`: 24/24 aprovados (`WARN=0`, `ERROR=0`).
 - `dbt docs generate --profiles-dir .`: catálogo gerado.
 
 ## Próximos Passos Planejados
-1. Rodar `python -m turismo_lakehouse.pipeline --live-all` localmente para baixar o `Dados_Estatisticos.csv` completo da ANAC (~362 MB) e expandir `seed_aeroporto_municipio.csv` para todos os aeroportos brasileiros.
-2. Publicar o `app/streamlit_app.py` no Streamlit Community Cloud para ter um link clicável no LinkedIn.
-3. Capturar print do grafo de linhagem (`dbt docs serve`) e do dashboard para colocar no topo do `README.md` e publicar a análise no LinkedIn/TabNews.
+1. Publicar o `app/streamlit_app.py` no Streamlit Community Cloud para ter um link clicável no LinkedIn.
+2. Capturar print do grafo de linhagem (`dbt docs serve`) e do dashboard para colocar no topo do `README.md` e publicar a análise no LinkedIn/TabNews.

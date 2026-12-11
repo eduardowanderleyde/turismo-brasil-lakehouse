@@ -4,7 +4,11 @@ with fluxo_destino as (
         f.ano,
         sum(f.passageiros_pagos) as total_passageiros,
         sum(f.assentos_ofertados) as total_assentos,
-        round(sum(f.passageiros_pagos)::double / nullif(sum(f.assentos_ofertados), 0), 4) as taxa_ocupacao_media,
+        round(
+            sum(f.taxa_ocupacao * f.assentos_ofertados)
+            / nullif(sum(f.assentos_ofertados), 0),
+            4
+        ) as taxa_ocupacao_media,
         round(avg(f.crescimento_yoy), 4) as crescimento_yoy_medio
     from {{ ref('fato_fluxo_aereo_mensal') }} as f
     inner join {{ ref('dim_aeroporto') }} as a
