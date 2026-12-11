@@ -1,22 +1,24 @@
 # Project Memory — Brasil Turismo Lakehouse
 
 ## Contexto & Objetivo
-Projeto de Engenharia de Dados **end-to-end (R$ 0,00)** focado em um tema positivo e visual: analisar a **conectividade aérea e o crescimento de destinos turísticos no Brasil** cruzando dados da **ANAC**, **Cadastur (MTur)** e **IBGE**.
+Projeto de Engenharia de Dados **end-to-end (R$ 0,00)** focado em um tema positivo e visual: analisar a **conectividade aérea e o crescimento de destinos turísticos no Brasil** cruzando dados oficiais da **ANAC**, **Cadastur (MTur)** e **IBGE**.
 
 - **Autor:** Eduardo Wanderley (`eduardowanderleyde`)
-- **Stack principal:** Python 3.11, Pydantic, Polars, DuckDB, dbt Core, Apache Airflow, MinIO (S3-compatible), PostgreSQL, Metabase, Docker Compose, GitHub Actions, Ruff, Pytest.
+- **Repositório GitHub:** `https://github.com/eduardowanderleyde/turismo-brasil-lakehouse`
+- **Stack principal:** Python 3.11, Pydantic, Polars, DuckDB, dbt Core, Apache Airflow, MinIO (S3-compatible), PostgreSQL, Metabase, Streamlit, Plotly, Docker Compose, GitHub Actions, Ruff, Pytest.
 
 ## Arquitetura Implementada (Medallion)
 1. **Bronze (`src/turismo_lakehouse/bronze/`):**
    - `ibge.py`: API REST oficial de municípios do IBGE (`httpx` + `tenacity` retries).
-   - `anac.py`: ingestão CSV da ANAC (com base amostral offline para testes/CI).
-   - `cadastur.py`: ingestão CSV do Cadastur/MTur (com base amostral offline).
+   - `anac.py`: conectado ao `Dados_Estatisticos.csv` oficial (`sistemas.anac.gov.br/dadosabertos`) via `--live-anac`, com base amostral offline para testes/CI.
+   - `cadastur.py`: conectado ao CSV oficial de Meios de Hospedagem (`dados.turismo.gov.br`) via `--live-cadastur`, com base amostral offline.
    - **Idempotência (`storage.py`):** `StorageBackend` abstrai disco local (`STORAGE_MODE=local`) e MinIO/S3 (`STORAGE_MODE=s3`) com manifestos `.manifest.json` e hash SHA-256.
 
 2. **Silver (`src/turismo_lakehouse/silver/` + `contracts.py`):**
    - Contratos estritos com Pydantic (`AnacVooContract`, `CadasturContract`).
+   - Suporte aos layouts oficiais (UTF-8 BOM + banner `Atualizado em:` na ANAC, `latin-1` no Cadastur, `RPK/ASK` e filtro `NATUREZA == DOMESTICA`).
    - Registros inválidos vão para `quarantine/<dataset>/dt=<data>/invalid_rows.json` com relatório `QualityReport`.
-   - Normalização de texto (remoção de acentos/espaços), mapeamento de categorias Cadastur, cálculo de `taxa_ocupacao` e deduplicação em Polars gravando Parquet.
+   - Normalização de texto, mapeamento de categorias Cadastur e deduplicação em Polars gravando Parquet.
 
 3. **Gold (`dbt_project/models/gold/`):**
    - Adapter `dbt-duckdb` gerando `data/gold/turismo_lakehouse.duckdb`.
@@ -25,14 +27,19 @@ Projeto de Engenharia de Dados **end-to-end (R$ 0,00)** focado em um tema positi
    - Fatos & Mart: `fato_fluxo_aereo_mensal` (com `crescimento_yoy` via `LAG()`), `fato_infra_turistica`, `mart_destinos_ascensao`.
    - Testes `dbt`: `unique`, `not_null`, `relationships`, `accepted_values` (17 testes configurados).
 
+4. **Consumo (`app/streamlit_app.py`):**
+   - Dashboard Streamlit + Plotly lendo `data/gold/turismo_lakehouse.duckdb` (KPIs, ranking de passageiros, dispersão Fluxo Aéreo × Infraestrutura Turística e tabela de rotas).
+
 ## Estado Atual & Validações
-- `ruff check src tests dags`: aprovado sem erros.
-- `pytest -v`: 7/7 testes aprovados.
-- `python -m turismo_lakehouse.pipeline`: Bronze -> Silver validado.
+- `ruff check src tests dags app`: aprovado sem erros.
+- `pytest -v`: 8/8 testes aprovados (incluindo layouts oficiais da ANAC e Cadastur).
+- `python -m turismo_lakehouse.pipeline --live-ibge --live-cadastur`:
+  - IBGE ao vivo: 5.571 lidas → 5.570 válidas → 1 em quarentena.
+  - Cadastur ao vivo: 16.012 lidas → 15.948 válidas → 64 em quarentena.
 - `dbt build --profiles-dir .`: 24/24 aprovados (`WARN=0`, `ERROR=0`).
 - `dbt docs generate --profiles-dir .`: catálogo gerado.
 
 ## Próximos Passos Planejados
-1. Escolher o nome final do repositório e subir no GitHub (`eduardowanderleyde`).
-2. Conectar os arquivos completos reais da ANAC e do Cadastur e rodar com `--live-ibge`.
-3. Criar dashboard leve em Streamlit lendo `turismo_lakehouse.duckdb` para deploy gratuito com link clicável no LinkedIn + capturar print do grafo de linhagem (`dbt docs serve`) para o `README.md`.
+1. Rodar `python -m turismo_lakehouse.pipeline --live-all` localmente para baixar o `Dados_Estatisticos.csv` completo da ANAC (~362 MB) e expandir `seed_aeroporto_municipio.csv` para todos os aeroportos brasileiros.
+2. Publicar o `app/streamlit_app.py` no Streamlit Community Cloud para ter um link clicável no LinkedIn.
+3. Capturar print do grafo de linhagem (`dbt docs serve`) e do dashboard para colocar no topo do `README.md` e publicar a análise no LinkedIn/TabNews.
