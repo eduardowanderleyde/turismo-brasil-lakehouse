@@ -10,6 +10,13 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 
 from turismo_lakehouse.storage import StorageBackend, WriteReceipt
 
+ANAC_ESTATISTICO_URL = (
+    "https://sistemas.anac.gov.br/dadosabertos/"
+    "Voos%20e%20opera%C3%A7%C3%B5es%20a%C3%A9reas/"
+    "Dados%20Estat%C3%ADsticos%20do%20Transporte%20A%C3%A9reo/"
+    "Dados_Estatisticos.csv"
+)
+
 # Base amostral realista para testes offline / CI sem depender de rede externa
 SAMPLE_ANAC_CSV = (
     b"ano;mes;empresa_sigla;origem_icao;destino_icao;"
@@ -48,6 +55,7 @@ def ingest_anac_bronze(
     source_url: str | None = None,
     local_file: Path | None = None,
     use_sample: bool = False,
+    use_live: bool = False,
 ) -> WriteReceipt:
     """Persiste dados brutos da ANAC na camada Bronze de forma idempotente."""
     dt = partition_date or date.today().isoformat()
@@ -55,13 +63,16 @@ def ingest_anac_bronze(
         payload = local_file.read_bytes()
         source_ref = str(local_file)
     elif source_url is not None:
-        payload = download_csv(source_url)
+        payload = download_csv(source_url, timeout_s=180.0)
         source_ref = source_url
+    elif use_live:
+        payload = download_csv(ANAC_ESTATISTICO_URL, timeout_s=180.0)
+        source_ref = ANAC_ESTATISTICO_URL
     elif use_sample:
         payload = SAMPLE_ANAC_CSV
         source_ref = "sample://anac_demanda"
     else:
-        raise ValueError("Informe source_url, local_file ou use_sample=True.")
+        raise ValueError("Informe source_url, local_file, use_live=True ou use_sample=True.")
 
     key = f"bronze/anac/dt={dt}/anac_demanda.csv"
     return storage.write_bytes_idempotent(

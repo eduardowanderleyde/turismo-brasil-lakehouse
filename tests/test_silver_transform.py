@@ -59,3 +59,35 @@ def test_ibge_and_cadastur_silver_transforms(tmp_path: Path) -> None:
     assert ibge_report.rows_quarantined == 0
     assert cadastur_report.rows_valid == 10
     assert cadastur_report.rows_quarantined == 0
+
+
+def test_official_anac_and_cadastur_layouts(tmp_path: Path) -> None:
+    storage = StorageBackend(Settings(storage_mode="local", local_data_dir=tmp_path))
+
+    anac_official = tmp_path / "anac_official.csv"
+    anac_official.write_bytes(
+        (
+            '\ufeffAtualizado em: 2026-12-11\n'
+            '"EMPRESA_SIGLA";"ANO";"MES";"AEROPORTO_DE_ORIGEM_SIGLA";'
+            '"AEROPORTO_DE_DESTINO_SIGLA";"NATUREZA";"PASSAGEIROS_PAGOS";"ASK";"RPK";"DECOLAGENS"\n'
+            '"AZU";"2025";"7";"SBGR";"SBRF";"DOMÉSTICA";"18000";"2000000";"1700000";"100"\n'
+            '"TAP";"2025";"7";"LPPT";"SBRF";"INTERNACIONAL";"9000";"5000000";"4500000";"40"\n'
+        ).encode("utf-8")
+    )
+
+    cadastur_official = tmp_path / "cadastur_official.csv"
+    cadastur_official.write_bytes(
+        (
+            "Número de Inscrição do CNPJ;UF;Município;Tipo de Hospedagem\n"
+            "12.345.678/0001-90;PE;Recife;Hotel\n"
+        ).encode("latin-1")
+    )
+
+    ingest_anac_bronze(storage, partition_date="2026-12-11", local_file=anac_official)
+    ingest_cadastur_bronze(storage, partition_date="2026-12-11", local_file=cadastur_official)
+
+    anac_report = transform_anac_silver(storage, "2026-12-11")
+    cadastur_report = transform_cadastur_silver(storage, "2026-12-11")
+
+    assert anac_report.rows_valid == 1  # ignora voo internacional
+    assert cadastur_report.rows_valid == 1

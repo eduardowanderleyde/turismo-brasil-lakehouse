@@ -8,6 +8,11 @@ from pathlib import Path
 from turismo_lakehouse.bronze.anac import download_csv
 from turismo_lakehouse.storage import StorageBackend, WriteReceipt
 
+CADASTUR_HOSPEDAGEM_URL = (
+    "https://dados.turismo.gov.br/dataset/d2333d1b-db1e-438b-955a-028db80a031e/"
+    "resource/0ab4dbc3-5f55-43b0-b3a5-b37239a9b23f/download/meio-de-hospedagem-.csv"
+)
+
 SAMPLE_CADASTUR_CSV = b"""cnpj_basico;categoria;municipio_nome;uf
 11111111;Meios de Hospedagem;Recife;PE
 11111112;Agencia de Turismo;Recife;PE
@@ -28,6 +33,7 @@ def ingest_cadastur_bronze(
     source_url: str | None = None,
     local_file: Path | None = None,
     use_sample: bool = False,
+    use_live: bool = False,
 ) -> WriteReceipt:
     """Persiste dados brutos do Cadastur na camada Bronze de forma idempotente."""
     dt = partition_date or date.today().isoformat()
@@ -37,11 +43,14 @@ def ingest_cadastur_bronze(
     elif source_url is not None:
         payload = download_csv(source_url)
         source_ref = source_url
+    elif use_live:
+        payload = download_csv(CADASTUR_HOSPEDAGEM_URL)
+        source_ref = CADASTUR_HOSPEDAGEM_URL
     elif use_sample:
         payload = SAMPLE_CADASTUR_CSV
         source_ref = "sample://cadastur"
     else:
-        raise ValueError("Informe source_url, local_file ou use_sample=True.")
+        raise ValueError("Informe source_url, local_file, use_live=True ou use_sample=True.")
 
     key = f"bronze/cadastur/dt={dt}/cadastur.csv"
     return storage.write_bytes_idempotent(

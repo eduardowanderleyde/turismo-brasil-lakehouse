@@ -45,6 +45,8 @@ SAMPLE_IBGE_JSON = json.dumps(
 def run_pipeline(
     partition_date: str | None = None,
     live_ibge: bool = False,
+    live_anac: bool = False,
+    live_cadastur: bool = False,
     anac_file: Path | None = None,
     cadastur_file: Path | None = None,
 ) -> list[dict]:
@@ -63,13 +65,15 @@ def run_pipeline(
         storage,
         partition_date=dt,
         local_file=anac_file,
-        use_sample=anac_file is None,
+        use_live=live_anac,
+        use_sample=not live_anac and anac_file is None,
     )
     ingest_cadastur_bronze(
         storage,
         partition_date=dt,
         local_file=cadastur_file,
-        use_sample=cadastur_file is None,
+        use_live=live_cadastur,
+        use_sample=not live_cadastur and cadastur_file is None,
     )
 
     reports = [
@@ -88,13 +92,24 @@ def main() -> None:
     parser.add_argument(
         "--live-ibge", action="store_true", help="Busca municipios reais na API do IBGE"
     )
+    parser.add_argument(
+        "--live-anac", action="store_true", help="Baixa Dados_Estatisticos.csv oficial da ANAC"
+    )
+    parser.add_argument(
+        "--live-cadastur", action="store_true", help="Baixa CSV oficial do Cadastur (MTur)"
+    )
+    parser.add_argument(
+        "--live-all", action="store_true", help="Executa todas as fontes oficiais ao vivo"
+    )
     parser.add_argument("--anac-file", type=Path, default=None, help="CSV local da ANAC")
     parser.add_argument("--cadastur-file", type=Path, default=None, help="CSV local do Cadastur")
     args = parser.parse_args()
 
     reports = run_pipeline(
         partition_date=args.date,
-        live_ibge=args.live_ibge,
+        live_ibge=args.live_ibge or args.live_all,
+        live_anac=args.live_anac or args.live_all,
+        live_cadastur=args.live_cadastur or args.live_all,
         anac_file=args.anac_file,
         cadastur_file=args.cadastur_file,
     )
