@@ -27,8 +27,10 @@ Projeto de Engenharia de Dados **end-to-end (R$ 0,00)** focado em um tema positi
    - Fatos & Mart: `fato_fluxo_aereo_mensal` (com `crescimento_yoy` via `LAG()`), `fato_infra_turistica`, `mart_destinos_ascensao`.
    - Testes `dbt`: `unique`, `not_null`, `relationships`, `accepted_values` (17 testes configurados).
 
-4. **Consumo (`app/streamlit_app.py`):**
-   - Dashboard Streamlit + Plotly lendo `data/gold/turismo_lakehouse.duckdb` (KPIs, ranking de passageiros, dispersão Fluxo Aéreo × Infraestrutura Turística e tabela de rotas).
+4. **Consumo (`app/streamlit_app.py` + `.streamlit/config.toml`):**
+   - Relatório executivo contínuo em Streamlit + Plotly (cabeçalho editorial, 4 KPIs, bloco dinâmico *Principais Achados*, 3 seções em cards, Raio-X por Destino com nomes legíveis de cidades, e Base Auditável + download CSV).
+   - Pronto para Streamlit Community Cloud via `requirements.txt` e snapshot leve em `assets/gold/*.parquet` (`< 800 KB`).
+   - Evidências visuais em `docs/img/` (`dashboard.png`, `raio_x_recife.png`, `demo.gif`).
 
 ## Estado Atual & Validações
 - `ruff check src tests dags app`: aprovado sem erros.
