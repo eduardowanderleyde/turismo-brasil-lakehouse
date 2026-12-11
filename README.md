@@ -5,6 +5,8 @@ Pipeline de Engenharia de Dados **Medallion (Bronze -> Silver -> Gold)** cruzand
 ## Pergunta de Negocio
 > *Quais destinos brasileiros mais cresceram em conectividade aerea e ocupacao de passageiros — e onde a infraestrutura turistica (Cadastur) esta acompanhando esse crescimento?*
 
+![Dashboard Brasil Turismo Lakehouse](docs/img/dashboard.png)
+
 ## Arquitetura
 
 ```mermaid

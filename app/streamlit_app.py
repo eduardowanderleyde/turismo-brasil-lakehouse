@@ -9,6 +9,8 @@ import plotly.express as px
 import streamlit as st
 
 DB_PATH = Path("data/gold/turismo_lakehouse.duckdb")
+SNAPSHOT_MART = Path("assets/gold/mart_destinos_ascensao.parquet")
+SNAPSHOT_ROTAS = Path("assets/gold/rotas_mensais.parquet")
 
 st.set_page_config(
     page_title="Brasil Turismo Lakehouse",
@@ -21,33 +23,38 @@ st.caption(
     "Arquitetura Medallion (Bronze -> Silver -> Gold) cruzando ANAC, Cadastur (MTur) e IBGE."
 )
 
-if not DB_PATH.exists():
+if DB_PATH.exists():
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    mart = con.execute("SELECT * FROM main.mart_destinos_ascensao").df()
+    rotas = con.execute(
+        """
+        SELECT
+            f.ano,
+            f.mes,
+            f.empresa_sigla,
+            f.origem_icao,
+            f.destino_icao,
+            a.municipio_nome AS destino,
+            f.passageiros_pagos,
+            f.taxa_ocupacao,
+            f.crescimento_yoy
+        FROM main.fato_fluxo_aereo_mensal AS f
+        LEFT JOIN main.dim_aeroporto AS a
+            ON f.destino_icao = a.codigo_icao
+        """
+    ).df()
+    con.close()
+elif SNAPSHOT_MART.exists() and SNAPSHOT_ROTAS.exists():
+    con = duckdb.connect(":memory:")
+    mart = con.execute(f"SELECT * FROM read_parquet('{SNAPSHOT_MART.as_posix()}')").df()
+    rotas = con.execute(f"SELECT * FROM read_parquet('{SNAPSHOT_ROTAS.as_posix()}')").df()
+    con.close()
+else:
     st.warning(
-        "Banco Gold nao encontrado em `data/gold/turismo_lakehouse.duckdb`. "
-        "Execute `python -m turismo_lakehouse.pipeline` e `dbt build` na pasta `dbt_project`."
+        "Dados Gold nao encontrados. Execute `python -m turismo_lakehouse.pipeline` "
+        "e `dbt build` na pasta `dbt_project`."
     )
     st.stop()
-
-con = duckdb.connect(str(DB_PATH), read_only=True)
-mart = con.execute("SELECT * FROM main.mart_destinos_ascensao").df()
-rotas = con.execute(
-    """
-    SELECT
-        f.ano,
-        f.mes,
-        f.empresa_sigla,
-        f.origem_icao,
-        f.destino_icao,
-        a.municipio_nome AS destino,
-        f.passageiros_pagos,
-        f.taxa_ocupacao,
-        f.crescimento_yoy
-    FROM main.fato_fluxo_aereo_mensal AS f
-    LEFT JOIN main.dim_aeroporto AS a
-        ON f.destino_icao = a.codigo_icao
-    """
-).df()
-con.close()
 
 anos = sorted(mart["ano"].unique().tolist(), reverse=True)
 ano_sel = st.sidebar.selectbox("Ano", anos)
