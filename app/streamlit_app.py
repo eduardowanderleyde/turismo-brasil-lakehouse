@@ -76,20 +76,23 @@ col4.metric(
 
 c1, c2 = st.columns(2)
 with c1:
+    top_destinos = df_filtrado.sort_values("total_passageiros", ascending=False).head(15)
     fig_pax = px.bar(
-        df_filtrado.sort_values("total_passageiros", ascending=True),
+        top_destinos.sort_values("total_passageiros", ascending=True),
         x="total_passageiros",
         y="destino",
         color="regiao",
         orientation="h",
-        title=f"Passageiros Pagos por Destino ({ano_sel})",
+        title=f"Top 15 Destinos por Passageiros Pagos ({ano_sel})",
         labels={"total_passageiros": "Passageiros", "destino": "Destino"},
     )
     st.plotly_chart(fig_pax, use_container_width=True)
 
 with c2:
+    df_scatter = df_filtrado.dropna(subset=["taxa_ocupacao_media"]).copy()
+    df_scatter["taxa_ocupacao_media"] = df_scatter["taxa_ocupacao_media"].clip(lower=0.05)
     fig_infra = px.scatter(
-        df_filtrado,
+        df_scatter,
         x="total_prestadores_cadastur",
         y="total_passageiros",
         size="taxa_ocupacao_media",
